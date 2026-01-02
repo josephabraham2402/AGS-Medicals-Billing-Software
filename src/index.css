@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+/* --- PRINT STYLES --- */
+@media print {
+  /* 1. HIDE UI ELEMENTS */
+  .no-print, 
+  .no-print * {
+    display: none !important;
+  }
+
+  /* 2. HIDE TOASTS & OVERLAYS */
+  div[style*="z-index: 9999"], 
+  div[role="status"],
+  .go4109123758 { 
+    display: none !important; 
+  }
+
+  /* 3. LAYOUT FIXES */
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    background-color: white !important;
+    min-width: 1024px;
+    width: 100%;
+  }
+
+  /* Set page margins */
+  @page {
+    size: auto;
+    margin: 5mm;
+  }
+
+  /* Only reset main wrapper margins, NOT all divs */
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  
+  /* Ensure shadows/borders are cleaner for print */
+  .shadow-md, .shadow-sm {
+    box-shadow: none !important;
+  }
+}

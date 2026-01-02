@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../electron/prisma-client"
+  binaryTargets = ["native", "windows"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./ags.db"
+}
+
+// 1. MEDICINES (Product Definition)
+model Medicine {
+  id            Int      @id @default(autoincrement())
+  name          String   // e.g., "Dolo 650"
+  expiryDate   DateTime
+  addedDate    DateTime @default(now())
+  quantity     Int
+  minStockAlert Int      @default(10) // Alert when stock < 10
+  rack         String
+  mrp          Float
+  buyingRate    Float   @default(0)
+  sellingPrice          Float
+  // Relation to Batches
+  batchNumber  String 
+  batchId       Int
+  batch         Batch    @relation(fields: [batchId], references: [id])
+  
+  // Invoice items should link to the specific Medicine now
+  invoiceItems  InvoiceItem[]
+
+  @@unique([name, batchNumber])
+}
+
+// 2. BATCHES (Specific Stock Entries)
+model Batch {
+  id           Int      @id @default(autoincrement())
+  groupNumber  String?
+  distributor  String?
+  billAmount   Float?
+  
+  addedDate    DateTime @default(now()) // ✅ When this stock was added
+  
+  //array of medicines.
+  medicines    Medicine[]
+
+}
+// 3. INVOICE (Billing)
+model Invoice {
+  id            Int      @id @default(autoincrement())
+  customerName  String?
+  customerPhone String?
+  doctorName    String?
+  totalAmount   Float
+  finalAmount   Float
+  createdAt     DateTime @default(now())
+  
+  items         InvoiceItem[]
+}
+
+// 4. INVOICE ITEMS
+model InvoiceItem {
+  id         Int      @id @default(autoincrement())
+  quantity   Int
+  price      Float
+  
+  invoiceId  Int
+  invoice    Invoice  @relation(fields: [invoiceId], references: [id])
+  
+  // ✅ Linked to the Medicine (since Medicine now holds the stock/expiry)
+  medicineId Int
+  medicine   Medicine @relation(fields: [medicineId], references: [id])
+}
+
+model CompanySettings {
+  id            Int      @id @default(autoincrement())
+  
+  // Basic Info
+  company_name  String
+  display_name  String?
+  website       String?
+
+  // Statutory
+  gstin         String?
+  drug_license  String?
+  pan           String?
+  fssai         String?
+
+  // Contact
+  email         String?
+  phone         String?
+  
+  // Address
+  address       String?
+  address2      String?
+  city          String?
+  state         String?
+  zip           String?
+  country       String?
+}

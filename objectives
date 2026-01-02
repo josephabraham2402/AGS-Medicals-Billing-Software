@@ -1,0 +1,62 @@
+Project Name: AGS Medical Store Management System
+1. Project Objective
+The primary objective of this project is to develop a robust, offline-first Desktop Application to streamline and automate the daily operations of a medical pharmacy.
+
+Unlike general retail software, this system is specifically engineered to handle the complexities of pharmaceutical inventory—such as tracking Batch Numbers and Expiry Dates—ensuring that the store owner can manage stock efficiently, reduce losses from expired medicines, and process customer bills rapidly without needing an active internet connection.
+
+2. Project Goals
+The specific goals of this software are to:
+
+Eliminate Stock & Expiry Losses: automatically track which batch of medicine is expiring soon (FEFO - First Expired, First Out) to prevent dead stock.
+
+Speed Up Billing: Reduce the time taken to generate an invoice by allowing quick search and auto-calculation of totals and discounts.
+
+Simplify Data Management: Replace manual register books with a digital, searchable database of all medicines, manufacturers, and sales records.
+
+Ensure Accessibility: Provide a standalone .exe installer that runs locally on Windows, requiring zero technical setup or server maintenance from the shop owner.
+
+Enhance Customer Retention: Maintain a record of customer details (Name, Phone) on invoices to build better customer relationships.
+
+3. System Needs & Requirements
+A. Functional Requirements (What the software must do)
+Inventory Management:
+
+Add new medicines with details: Name, Manufacturer, Min-Stock Alert Level.
+
+Manage multiple Batches for a single medicine (tracking unique Batch Numbers and Expiry Dates).
+
+Auto-calculate stock levels based on sales.
+
+Billing & Invoicing:
+
+Search for medicines by name instantly.
+
+Add items to a cart and calculate the Total Amount.
+
+Apply manual discounts to generate a Final Amount.
+
+Capture Customer Name, Phone Number, and Doctor’s Name (for prescription drugs).
+
+Generate and print professional invoices.
+
+Alerts & Notifications:
+
+Display warnings for Low Stock (below defined threshold).
+
+Highlight medicines that are nearing their Expiry Date.
+
+B. Non-Functional Requirements (Performance & Quality)
+Offline Capability: The system must function 100% without an internet connection using a local SQLite database.
+
+Ease of Use: The User Interface (UI) must be simple enough for a non-technical person (cashier/pharmacist) to use with minimal training.
+
+Data Persistence: All data must be saved securely on the local machine and persist after the application is closed.
+
+Deployment: The final product must be packaged as a standard Windows installer (setup.exe).
+
+C. Technical Stack
+Frontend: React.js (Vite) for a modern, responsive UI.
+
+Backend Logic: Electron.js (Node.js) to handle system operations.
+
+Database: SQLite (managed via Prisma ORM) for reliable, serverless data storage.
