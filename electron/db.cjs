@@ -42,7 +42,7 @@ async function addMedicine(data) {
       data: {
         name: data.name,
         manufacturer: data.manufacturer,
-        minStockAlert: parseInt(data.minStockAlert) || 10,
+        minStockAlert: parseInt(data.minStockAlert) || 30,
       },
     });
     return { success: true, data: medicine };
@@ -90,71 +90,89 @@ async function searchMedicines(query) {
 async function getDashboardStats() {
   try {
     const prisma = await getPrisma();
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
 
-    const thirtyDaysFromNow = new Date();
-    thirtyDaysFromNow.setDate(today.getDate() + 30);
-
-    // 1. Total Sales & Bill Count (Today)
-    const salesToday = await prisma.invoice.aggregate({
+    // 1. Total Net Sales & Bill Count
+    const salesAgg = await prisma.invoice.aggregate({
       _sum: { finalAmount: true },
       _count: { id: true }
     });
+    
+    const totalNetSales = salesAgg._sum.finalAmount || 0;
+    const billCount = salesAgg._count.id || 0;
 
-    // 2. Low Stock Medicines
+    // 2. Total Expense (Inventory Cost)
+    const batchAgg = await prisma.batch.aggregate({
+      _sum: { billAmount: true }
+    });
+    const totalInventoryCost = batchAgg._sum.billAmount || 0;
+
+    // 3. Calculate Profit & Misc
+    const allSoldItems = await prisma.invoiceItem.findMany({
+      include: {
+        medicine: {
+          select: { buyingRate: true }
+        }
+      }
+    });
+
+    let totalCOGS = 0;       
+    let totalGrossSales = 0; 
+
+    for (const item of allSoldItems) {
+      const qty = item.quantity;
+      const sellingPrice = item.price; 
+      const buyingRate = item.medicine?.buyingRate || 0; 
+
+      totalCOGS += (buyingRate * qty);
+      totalGrossSales += (sellingPrice * qty);
+    }
+
+    const totalProfit = totalNetSales - totalCOGS;
+    const totalMiscExpense = Math.max(0, totalGrossSales - totalNetSales);
+
+    // 4. Low Stock Medicines
     const medicines = await prisma.medicine.findMany({
       include: { batch: true },
     });
     
     const lowStockItems = medicines.filter((med) => {
-      // Use the master quantity from the Medicine table
-      return med.quantity <= med.minStockAlert;
+      return med.quantity <= 30;
     }).map(med => ({
       name: med.name,
       stock: med.quantity,
-      alertLevel: med.minStockAlert
+      batch: med.batchNumber,
+      rack: med.rack,        
+      alertLevel: 30
     }));
 
+    // 5. Recent Invoices
     const recentInvoices = await prisma.invoice.findMany({
       orderBy: { createdAt: 'desc' },
-      take: 10, // Increased to 10 for better table view
+      take: 10,
       include: {
         items: {
           include: {
-            medicine: true // Needed to reconstruct the bill for printing
+            medicine: true 
           }
         }
       }
     });
 
-    // 4. Total Medicines Count
+    // 6. Total Medicines Count
     const totalMedicines = await prisma.medicine.count();
 
-    // =========================================
-    // 5. TOP SELLING MEDICINES (Your Snippet)
-    // =========================================
+    // 7. Top Selling
     const topSellingGrouped = await prisma.invoiceItem.groupBy({
       by: ['medicineId'],
-      _sum: {
-        quantity: true,
-      },
-      orderBy: {
-        _sum: {
-          quantity: 'desc',
-        },
-      },
+      _sum: { quantity: true },
+      orderBy: { _sum: { quantity: 'desc' } },
       take: 5, 
     });
 
-    // Fetch details (Name, Batch) for these top items
     const topSellingDetails = await prisma.medicine.findMany({
-      where: {
-        id: { in: topSellingGrouped.map(item => item.medicineId) }
-      }
+      where: { id: { in: topSellingGrouped.map(item => item.medicineId) } }
     });
 
-    // Combine the group data with the name/batch details
     const topSellingFinal = topSellingGrouped.map(group => {
       const med = topSellingDetails.find(m => m.id === group.medicineId);
       return {
@@ -162,33 +180,68 @@ async function getDashboardStats() {
         name: med ? med.name : "Unknown",
         batch: med ? med.batchNumber : "-",
         count: group._sum.quantity,
-        amount: med ? (med.sellingPrice * group._sum.quantity).toFixed(2) : "0" // Estimated total amt
+        amount: med ? (med.sellingPrice * group._sum.quantity).toFixed(2) : "0"
       };
     });
 
-    // =========================================
-    // 6. SALES CHART DATA (Your Snippet)
-    // =========================================
-    // We fetch all invoice dates and amounts to group them in Frontend/JS
+    // 8. Sales Chart Data
     const salesRaw = await prisma.invoice.findMany({
-      select: {
-        createdAt: true,
-        finalAmount: true
-      },
+      select: { createdAt: true, finalAmount: true },
       orderBy: { createdAt: 'asc' }
     });
+
+    // 9. Company / Distributor Stats
+    const batches = await prisma.batch.findMany({
+      orderBy: { addedDate: 'desc' }, 
+      // ✅ CHANGED: Include actual medicines instead of just count
+      include: {
+        medicines: true 
+      }
+    });
+
+    const companyMap = {};
+
+    batches.forEach(batch => {
+      const dist = batch.distributor || "Unknown";
+      if (!companyMap[dist]) {
+        companyMap[dist] = { 
+            name: dist, 
+            totalBill: 0, 
+            medicineCount: 0,
+            history: []
+        };
+      }
+      companyMap[dist].totalBill += (batch.billAmount || 0);
+      companyMap[dist].medicineCount += batch.medicines.length;
+      
+      companyMap[dist].history.push({
+          id: batch.id,
+          date: batch.addedDate,
+          amount: batch.billAmount || 0,
+          itemsCount: batch.medicines.length,
+          groupNo: batch.groupNumber,
+          // ✅ ADDED: Full items list for the popup
+          medicines: batch.medicines 
+      });
+    });
+
+    const companyList = Object.values(companyMap).sort((a, b) => b.totalBill - a.totalBill);
 
     return {
       success: true,
       data: {
-        totalSales: salesToday._sum.finalAmount || 0,
-        billCount: salesToday._count.id || 0,
+        totalSales: totalNetSales,
+        billCount: billCount,
+        totalProfit: totalProfit,
+        totalExpense: totalInventoryCost,
+        totalMisc: totalMiscExpense,
         lowStockCount: lowStockItems.length,
         lowStockList: lowStockItems,
         totalMedicines,
         topSelling: topSellingFinal,
         salesData: salesRaw,
-        recentInvoices: recentInvoices          
+        recentInvoices: recentInvoices,
+        companyList: companyList 
       },
     };
   } catch (error) {
