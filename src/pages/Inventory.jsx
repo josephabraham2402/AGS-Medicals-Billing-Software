@@ -71,10 +71,12 @@ export default function Inventory() {
     // 2. FILTER DATA (Based on Navbar Search)
     const filteredData = data.filter((item) => {
         if (!searchQuery) return true;
+        // ✅ UPDATED: Include Company Name (Distributor) in search
         return (
             item.name.toLowerCase().includes(searchQuery) ||
             item.batchNumber.toLowerCase().includes(searchQuery) ||
-            item.rack.toLowerCase().includes(searchQuery)
+            item.rack.toLowerCase().includes(searchQuery) ||
+            (item.batch?.distributor || "").toLowerCase().includes(searchQuery)
         );
     });
 

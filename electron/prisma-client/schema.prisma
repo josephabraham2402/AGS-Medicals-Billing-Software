@@ -16,7 +16,7 @@ model Medicine {
   expiryDate   DateTime
   addedDate    DateTime @default(now())
   quantity     Int
-  minStockAlert Int      @default(30) // Alert when stock < 10
+  minStockAlert Int      @default(10) // Alert when stock < 10
   rack         String
   mrp          Float
   buyingRate    Float   @default(0)

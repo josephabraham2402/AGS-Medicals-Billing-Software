@@ -118,9 +118,14 @@ export default function BillProcess() {
     };
 
     // --- CALCULATIONS ---
-    const filteredInventory = inventory.filter(item =>
-        item.name.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    const filteredInventory = inventory.filter(item => {
+        const query = searchQuery.toLowerCase();
+        // ✅ UPDATED SEARCH LOGIC: Check Name OR Company Name
+        return (
+            item.name.toLowerCase().includes(query) ||
+            (item.batch?.distributor || "").toLowerCase().includes(query)
+        );
+    });
 
     const totalItems = billItems.reduce((acc, item) => acc + item.billQty, 0);
     const totalMRP = billItems.reduce((acc, item) => acc + (item.mrp * item.billQty), 0);
@@ -158,6 +163,7 @@ export default function BillProcess() {
                                 <tr>
                                     <th className="py-3 px-3 text-xs font-bold uppercase w-12 text-center">ID</th>
                                     <th className="py-3 px-3 text-xs font-bold uppercase w-20">Medicine Name</th>
+                                    <th className="py-3 px-3 text-xs font-bold uppercase w-20">Company</th>
                                     <th className="py-3 px-3 text-xs font-bold uppercase w-20 text-center">Stock</th>
                                     <th className="py-3 px-3 text-xs font-bold uppercase w-20 text-right">MRP</th>
                                     <th className="py-3 px-3 text-xs font-bold uppercase w-20 text-right">Amount</th>
@@ -178,6 +184,9 @@ export default function BillProcess() {
                                             <td className="py-3 px-3">
                                                 <p className="text-sm font-medium text-gray-800">{item.name}</p>
                                                 <p className="text-[10px] text-gray-400">{item.manufacturer}</p>
+                                            </td>
+                                            <td className="py-3 px-3 text-xs text-gray-600">
+                                                {item.batch?.distributor || "-"}
                                             </td>
                                             <td className={`py-3 px-3 text-xs font-bold text-center ${item.quantity < 10 ? 'text-red-500' : 'text-gray-600'}`}>
                                                 {item.quantity}
